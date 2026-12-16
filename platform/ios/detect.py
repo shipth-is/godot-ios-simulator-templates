@@ -189,10 +189,6 @@ def configure(env: "SConsEnvironment"):
             )
             env["accesskit"] = False
 
-    if env["metal"] and env["simulator"]:
-        print_warning("iOS Simulator does not support the Metal rendering driver")
-        env["metal"] = False
-
     if env["metal"]:
         env.AppendUnique(CPPDEFINES=["METAL_ENABLED"])
         env.Prepend(

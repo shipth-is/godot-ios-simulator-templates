@@ -1,6 +1,6 @@
 name: build
 
-# Manual only. Builds both templates for one Godot version, links a small game with each, and can publish a release.
+# Started by hand from the Actions tab, for one Godot version.
 on:
   workflow_dispatch:
     inputs:
@@ -8,23 +8,22 @@ on:
         description: Godot version, e.g. 4.7.2 (builds the branch 4.7.2-simulator)
         required: true
       publish:
-        description: none = artifacts only, draft = draft release, release = published release
+        description: Make a release
         type: choice
-        options: [none, draft, release]
-        default: none
+        options: ["no", draft, release]
+        default: "no"
 
 permissions:
   contents: read
 
 env:
-  WORK: ${{ github.workspace }}/work
   VERSION: ${{ inputs.version }}
-  # the same Xcode as the ShipThis workers
+  # The same Xcode as the ShipThis workers
   DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
 
 jobs:
   build:
-    name: build ${{ matrix.variant }}
+    name: ${{ matrix.variant }}
     runs-on: macos-26
     timeout-minutes: 120
     strategy:
@@ -33,56 +32,36 @@ jobs:
         variant: [standard, mono]
     steps:
       - uses: actions/checkout@v4
-
-      - name: Get the version branch
-        run: |
-          [[ "$VERSION" =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "bad version"; exit 1; }
-          git fetch --depth 1 origin "+refs/heads/$VERSION-simulator:refs/remotes/origin/$VERSION-simulator"
-
-      - name: Install scons
-        run: pipx install scons==4.10.1
-
+      - run: git fetch --depth 1 origin "+refs/heads/$VERSION-simulator:refs/remotes/origin/$VERSION-simulator"
+      - run: pipx install scons==4.10.1
       - uses: actions/setup-dotnet@v4
         if: matrix.variant == 'mono'
         with:
           dotnet-version: 8.0.x
 
       - name: Build
-        run: |
-          xcodebuild -version
-          ./build.sh build "$VERSION" "${{ matrix.variant }}"
+        run: ./build.sh "$VERSION" ${{ matrix.variant }}
 
-      # before the link test, so that a failed test does not lose the build
+      # Before the test, so that a failed test doesn't lose the template
       - uses: actions/upload-artifact@v4
         with:
           name: template-${{ matrix.variant }}
           path: work/out/
-          retention-days: 7
           compression-level: 0
 
-      - name: Link test
-        run: |
-          zip=ios.simulator.zip
-          [ "${{ matrix.variant }}" = mono ] && zip=ios.simulator.mono.zip
-          ./test-link.sh "$VERSION" "${{ matrix.variant }}" "$(ls "$WORK"/out/*/$zip)"
-
-      - name: Disk use
-        if: always()
-        run: df -h /
+      - name: Test
+        run: ./test.sh "$VERSION" ${{ matrix.variant }}
 
   package:
     needs: build
-    # macOS, because build-info.txt has the Xcode version
+    # A Mac, because build-info.txt has the Xcode version
     runs-on: macos-26
     timeout-minutes: 15
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
-
-      - name: Get the version branch
-        run: git fetch --depth 1 origin "+refs/heads/$VERSION-simulator:refs/remotes/origin/$VERSION-simulator"
-
+      - run: git fetch --depth 1 origin "+refs/heads/$VERSION-simulator:refs/remotes/origin/$VERSION-simulator"
       - uses: actions/download-artifact@v4
         with:
           pattern: template-*
@@ -90,24 +69,24 @@ jobs:
           merge-multiple: true
 
       - name: Package
-        run: ./build.sh package "$VERSION"
+        run: ./package.sh "$VERSION"
 
       - uses: actions/upload-artifact@v4
         with:
           name: release-${{ inputs.version }}
           path: work/out/
-          retention-days: 7
           compression-level: 0
 
-      - name: Create release
-        if: inputs.publish != 'none'
+      - name: Make the release
+        if: inputs.publish != 'no'
         env:
           GH_TOKEN: ${{ github.token }}
-          PUBLISH: ${{ inputs.publish }}
+          DRAFT: ${{ inputs.publish == 'draft' }}
         run: |
-          out=$(ls -d work/out/*/)
-          tag=$(basename "$out")
-          commit=$(git rev-parse "refs/remotes/origin/$VERSION-simulator")
-          args=(--target "$commit" --title "$tag" --notes "Godot $VERSION iOS simulator templates (arm64, Metal). See build-info.txt.")
-          [ "$PUBLISH" = draft ] && args+=(--draft)
-          gh release create "$tag" "${args[@]}" "$out"*
+          folder=$(ls -d work/out/*)
+          tag=$(basename "$folder")
+          gh release create "$tag" "$folder"/* \
+            --draft="$DRAFT" \
+            --target "$(git rev-parse "origin/$VERSION-simulator")" \
+            --title "$tag" \
+            --notes "Godot $VERSION templates for the iOS simulator (arm64, Metal)."

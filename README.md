@@ -42,15 +42,23 @@ git diff 4.7.2-stable origin/4.7.2-simulator
 
 ## How to build
 
-On a Mac with Xcode and scons:
+On a Mac with Xcode and scons (and the .NET SDK for mono):
 
 ```
-./build.sh build 4.7.2 standard
-./build.sh build 4.7.2 mono
-./build.sh package 4.7.2
+./build.sh 4.7.2 standard
+./test.sh 4.7.2 standard
+
+./build.sh 4.7.2 mono
+./test.sh 4.7.2 mono
+
+./package.sh 4.7.2
 ```
 
-The GitHub workflow does the same, and then links a small game with each template (`test-link.sh`). Run it by hand from the Actions tab.
+- `build.sh` builds the template
+- `test.sh` exports a small game with it, and links the game in Xcode
+- `package.sh` adds the licence and checksums
+
+The GitHub workflow runs the same scripts. Start it by hand from the Actions tab.
 
 The files go to `work/out/<version>-<commit>/`:
 

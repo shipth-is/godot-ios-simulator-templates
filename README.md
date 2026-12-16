@@ -31,6 +31,7 @@ Nothing else is changed.
 
 | Godot | Branch | Status |
 |-------|--------|--------|
+| 4.6.3 | `4.6.3-simulator` | Testing. Not run yet |
 | 4.7.2 | `4.7.2-simulator` | Testing. GDScript and .NET draw with Metal |
 | 4.8 | `4.8-simulator` | Testing. Not run yet |
 

@@ -31,9 +31,14 @@ Nothing else is changed.
 
 | Godot | Branch | Status |
 |-------|--------|--------|
-| 4.7.2 | `4.7.2-simulator` | Not built yet |
+| 4.7.2 | `4.7.2-simulator` | Testing. GDScript draws with Metal, .NET is not built yet |
 
-To see the changes: `git diff 4.7.2-stable 4.7.2-simulator`
+To see the changes:
+
+```
+git fetch https://github.com/godotengine/godot.git tag 4.7.2-stable
+git diff 4.7.2-stable origin/4.7.2-simulator
+```
 
 ## How to build
 
@@ -44,6 +49,8 @@ On a Mac with Xcode and scons:
 ./build.sh build 4.7.2 mono
 ./build.sh package 4.7.2
 ```
+
+The GitHub workflow does the same, and then links a small game with each template (`test-link.sh`). Run it by hand from the Actions tab.
 
 The files go to `work/out/<version>-<commit>/`:
 

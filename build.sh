@@ -58,6 +58,10 @@ check_lib() {
   if grep -E '^ +U .*(MFXSpatial|MFXTemporal|MTLFX)' "$syms"; then
     die "$lib uses MetalFX, which the simulator does not have"
   fi
+  # these are in the device SDK but not in the simulator SDK
+  if grep -E '^ +U _(MTLIOErrorDomain|MTLTensorDomain)$' "$syms"; then
+    die "$lib needs Metal symbols that the simulator SDK does not have"
+  fi
   if [ "$variant" = mono ]; then
     grep -q ' T .*CSharpLanguage' "$syms" || die "no C# in $lib"
   elif grep -q ' T .*CSharpLanguage' "$syms"; then

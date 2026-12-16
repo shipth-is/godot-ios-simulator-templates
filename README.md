@@ -6,7 +6,7 @@ Used by [ShipThis](https://shipth.is).
 
 ## Credits
 
-Metal support for the iOS simulator comes from [Xibbon's Godot fork](https://github.com/xibbon/godot). The commits used here are by James Clancey. We took only the simulator changes and applied them to the official Godot releases. Thanks to them for doing the hard part.
+Metal support for the iOS simulator comes from [Xibbon's Godot fork](https://github.com/xibbon/godot). The commits used here are by James Clancey and Miguel de Icaza. We took only the simulator changes and applied them to the official Godot releases. Thanks to them for doing the hard part.
 
 Each commit keeps its original author, and the message has the hash of the commit it came from.
 
@@ -23,6 +23,7 @@ Each version branch is the official Godot release plus a few commits. They:
 - stop the build from turning Metal off for the simulator
 - leave out MetalFX, which the simulator doesn't have
 - work around the limits of the simulator's GPU
+- stop the link from failing on two Metal symbols which the simulator SDK doesn't have
 
 Nothing else is changed.
 

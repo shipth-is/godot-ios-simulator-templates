@@ -22,10 +22,10 @@ case "$variant" in
   *)        fail "the variant must be standard or mono" ;;
 esac
 
-# Since 4.8 there is one download for each CPU
+# Since 4.8 there is one download for each CPU, and C# needs .NET 10
 case "$version" in
-  4.6*|4.7*) cpu=universal ;;
-  *)         cpu=arm64 ;;
+  4.6*|4.7*) cpu=universal  dotnet=net8.0 ;;
+  *)         cpu=arm64      dotnet=net10.0 ;;
 esac
 
 commit=$(git rev-parse --short=9 "origin/$version-simulator")
@@ -69,7 +69,15 @@ cp -R test/game "$game"
 
 if [ "$variant" = mono ]; then
   cp -R test/game-csharp/. "$game/"
-  sed "s/GODOT_VERSION/$version/" test/game-csharp/LinkTest.csproj > "$game/LinkTest.csproj"
+
+  # The C# packages have three numbers in the version: 4.8 -> 4.8.0
+  case "$version" in
+    *.*.*) package_version=$version ;;
+    *)     package_version=$version.0 ;;
+  esac
+  sed -e "s/GODOT_VERSION/$package_version/" -e "s/DOTNET_VERSION/$dotnet/" \
+    test/game-csharp/LinkTest.csproj > "$game/LinkTest.csproj"
+
   "$godot" --headless --path "$game" --build-solutions --quit
 fi
 

@@ -31,7 +31,8 @@ Nothing else is changed.
 
 | Godot | Branch | Status |
 |-------|--------|--------|
-| 4.7.2 | `4.7.2-simulator` | Testing. GDScript draws with Metal, .NET is not built yet |
+| 4.7.2 | `4.7.2-simulator` | Testing. GDScript and .NET draw with Metal |
+| 4.8 | `4.8-simulator` | Testing. Not run yet |
 
 To see the changes:
 

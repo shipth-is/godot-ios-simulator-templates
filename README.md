@@ -12,7 +12,7 @@ Download the release for your exact Godot version:
 
 | Godot | Release | Minimum iOS |
 |-------|---------|-------------|
-| 4.8 | [4.8-fbebad08e](https://github.com/shipth-is/godot-ios-simulator-templates/releases/tag/4.8-fbebad08e) | 15 |
+| 4.8 | [4.8-88de9ed50](https://github.com/shipth-is/godot-ios-simulator-templates/releases/tag/4.8-88de9ed50) | 15 |
 | 4.7.2 | [4.7.2-7ee3aeadd](https://github.com/shipth-is/godot-ios-simulator-templates/releases/tag/4.7.2-7ee3aeadd) | 14 |
 | 4.6.3 | [4.6.3-02ea68c4d](https://github.com/shipth-is/godot-ios-simulator-templates/releases/tag/4.6.3-02ea68c4d) | 14 |
 
@@ -45,7 +45,7 @@ Do not unzip them.
 - The 4.8 template has no screen reader support (AccessKit).
 - iOS plugins need an arm64 simulator library too.
 
-We test 3D scenes and a C# game with the Mobile renderer on iOS 26.1. We have not tested Forward+ or Compatibility.
+We test 3D scenes and a C# game with the Mobile renderer on iOS 26.1, and on iOS 26.4 in a macOS virtual machine. We have not tested Forward+ or Compatibility.
 
 ## What is different from Godot
 

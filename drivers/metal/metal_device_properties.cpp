@@ -59,6 +59,7 @@
 #endif
 #include <spirv_cross.hpp>
 #include <spirv_msl.hpp>
+#include <TargetConditionals.h>
 #include <unistd.h>
 
 // Common scaling multipliers.
@@ -329,6 +330,11 @@ void MetalDeviceProperties::init_limits(MTL::Device *p_device) {
 
 #if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
 	limits.minUniformBufferOffsetAlignment = 64;
+#endif
+
+#if TARGET_OS_SIMULATOR
+	// The simulator has the rules of the Mac GPU here.
+	limits.minUniformBufferOffsetAlignment = 256;
 #endif
 
 #if TARGET_OS_OSX

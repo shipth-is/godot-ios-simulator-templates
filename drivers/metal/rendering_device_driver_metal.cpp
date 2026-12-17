@@ -62,6 +62,7 @@
 #include "drivers/metal/rendering_shader_container_metal.h"
 
 #include <Metal/Metal.hpp>
+#include <TargetConditionals.h>
 #include <os/log.h>
 #include <os/signpost.h>
 
@@ -95,10 +96,17 @@ static_assert(ENUM_MEMBERS_EQUAL(RDD::COMPARE_OP_ALWAYS, MTL::CompareFunctionAlw
 /**** BUFFERS ****/
 /*****************/
 
+// Each frame has its own part of a dynamic buffer, and is bound at that offset.
+#if TARGET_OS_SIMULATOR
+static constexpr uint64_t DYNAMIC_BUFFER_ALIGNMENT = 256u;
+#else
+static constexpr uint64_t DYNAMIC_BUFFER_ALIGNMENT = 16u;
+#endif
+
 RDD::BufferID RenderingDeviceDriverMetal::buffer_create(uint64_t p_size, BitField<BufferUsageBits> p_usage, MemoryAllocationType p_allocation_type, uint64_t p_frames_drawn) {
 	const uint64_t original_size = p_size;
 	if (p_usage.has_flag(BUFFER_USAGE_DYNAMIC_PERSISTENT_BIT)) {
-		p_size = round_up_to_alignment(p_size, 16u) * _frame_count;
+		p_size = round_up_to_alignment(p_size, DYNAMIC_BUFFER_ALIGNMENT) * _frame_count;
 	}
 
 	MTL::ResourceOptions options = 0;
@@ -126,7 +134,7 @@ RDD::BufferID RenderingDeviceDriverMetal::buffer_create(uint64_t p_size, BitFiel
 		dyn_buffer->last_frame_mapped = p_frames_drawn - 1ul;
 #endif
 		dyn_buffer->set_frame_index(0u);
-		dyn_buffer->size_bytes = round_up_to_alignment(original_size, 16u);
+		dyn_buffer->size_bytes = round_up_to_alignment(original_size, DYNAMIC_BUFFER_ALIGNMENT);
 	} else {
 		buf_info = memnew(BufferInfo);
 	}

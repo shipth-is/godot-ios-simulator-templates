@@ -34,6 +34,7 @@
 #include "drivers/metal/rendering_device_driver_metal.h"
 
 #include <Metal/Metal.hpp>
+#include <TargetConditionals.h>
 
 namespace MTL3 {
 
@@ -46,6 +47,9 @@ class API_AVAILABLE(macos(11.0), ios(14.0), tvos(14.0)) RenderingDeviceDriverMet
 	struct Fence {
 		NS::SharedPtr<MTL::SharedEvent> event;
 		uint64_t value = 0;
+#if TARGET_OS_SIMULATOR
+		NS::SharedPtr<MTL::CommandBuffer> command_buffer;
+#endif
 		Fence(NS::SharedPtr<MTL::SharedEvent> p_event) :
 				event(p_event) {}
 		void signal(MTL::CommandBuffer *p_cb);

@@ -44,6 +44,9 @@ void RenderingDeviceDriverMetal::Fence::signal(MTL::CommandBuffer *p_cb) {
 	if (p_cb) {
 		value++;
 		p_cb->encodeSignalEvent(event.get(), value);
+#if TARGET_OS_SIMULATOR
+		command_buffer = NS::RetainPtr(p_cb);
+#endif
 	}
 }
 
@@ -52,6 +55,19 @@ Error RenderingDeviceDriverMetal::Fence::wait(uint32_t p_timeout_ms) {
 		WARN_PRINT_ONCE("Never signaled fence.");
 		return OK;
 	}
+#if TARGET_OS_SIMULATOR
+	// On the simulator, a wait for the event right after the commit times out before the GPU
+	// has done the work. Waiting for the command buffer works.
+	if (command_buffer) {
+		command_buffer->waitUntilCompleted();
+		if (command_buffer->status() == MTL::CommandBufferStatusError) {
+			NS::Error *error = command_buffer->error();
+			ERR_PRINT(vformat("GPU work failed: %s", error ? String::utf8(error->localizedDescription()->utf8String()) : String("unknown error")));
+		}
+		command_buffer.reset();
+	}
+	return OK;
+#endif
 	bool signaled = event->waitUntilSignaledValue(value, p_timeout_ms);
 	if (!signaled) {
 #ifdef DEBUG_ENABLED

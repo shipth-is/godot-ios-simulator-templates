@@ -31,9 +31,9 @@ Nothing else is changed.
 
 | Godot | Branch | Status |
 |-------|--------|--------|
-| 4.6.3 | `4.6.3-simulator` | Testing. Games start, some 3D scenes draw wrong |
-| 4.7.2 | `4.7.2-simulator` | Testing. Games start, some 3D scenes draw wrong |
-| 4.8 | `4.8-simulator` | Testing. Games start, some 3D scenes draw wrong |
+| 4.6.3 | `4.6.3-simulator` | Tested, not released yet |
+| 4.7.2 | `4.7.2-simulator` | Tested, not released yet |
+| 4.8 | `4.8-simulator` | Tested, not released yet |
 
 To see the changes:
 

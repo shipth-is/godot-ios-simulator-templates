@@ -326,6 +326,11 @@ void MetalDeviceProperties::init_limits(id<MTLDevice> p_device) {
 	limits.minUniformBufferOffsetAlignment = 64;
 #endif
 
+#if TARGET_OS_SIMULATOR
+	// The simulator has the rules of the Mac GPU here.
+	limits.minUniformBufferOffsetAlignment = 256;
+#endif
+
 #if TARGET_OS_OSX
 	// This is Apple Silicon specific.
 	limits.minUniformBufferOffsetAlignment = 16;

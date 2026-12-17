@@ -58,7 +58,12 @@ private:
 	};
 
 	enum {
+#ifdef IOS_SIMULATOR
+		// The simulator allows 31 textures in a shader, and each lightmap takes two.
+		MAX_LIGHTMAPS = 2,
+#else
 		MAX_LIGHTMAPS = 8,
+#endif
 		MAX_RDL_CULL = 8, // maximum number of reflection probes, decals or lights we can cull per geometry instance
 		INSTANCE_DATA_BUFFER_MIN_SIZE = 4096
 	};

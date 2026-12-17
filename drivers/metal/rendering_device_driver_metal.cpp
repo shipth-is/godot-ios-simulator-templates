@@ -2926,6 +2926,11 @@ RenderingDeviceDriverMetal::RenderingDeviceDriverMetal(RenderingContextDriverMet
 	if (OS::get_singleton()->get_processor_name().contains("Virtual")) {
 		sync_mode = HazardTracking;
 	}
+#if TARGET_OS_SIMULATOR
+	// In a virtual machine, the GPU driver of the host crashes on useHeaps. The check above
+	// does not find the virtual machine from inside the simulator.
+	sync_mode = HazardTracking;
+#endif
 
 #if TARGET_OS_OSX
 	if (String res = OS::get_singleton()->get_environment("GODOT_MTL_SHADER_LOAD_STRATEGY"); res == U"lazy") {

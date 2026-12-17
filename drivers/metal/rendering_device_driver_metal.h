@@ -36,6 +36,7 @@
 #include "servers/rendering/rendering_device_driver.h"
 
 #import <Metal/Metal.h>
+#import <TargetConditionals.h>
 #import <variant>
 
 class RenderingShaderContainerFormatMetal;
@@ -188,6 +189,9 @@ private:
 	struct FenceEvent : public Fence {
 		id<MTLSharedEvent> event;
 		uint64_t value;
+#if TARGET_OS_SIMULATOR
+		id<MTLCommandBuffer> command_buffer = nil;
+#endif
 		FenceEvent(id<MTLSharedEvent> p_event) :
 				event(p_event),
 				value(0) {}
@@ -196,10 +200,25 @@ private:
 			if (p_cb) {
 				value++;
 				[p_cb encodeSignalEvent:event value:value];
+#if TARGET_OS_SIMULATOR
+				command_buffer = p_cb;
+#endif
 			}
 		}
 
 		virtual Error wait(uint32_t p_timeout_ms) override {
+#if TARGET_OS_SIMULATOR
+			// On the simulator, a wait for the event right after the commit times out before the GPU
+			// has done the work. Waiting for the command buffer works.
+			if (command_buffer != nil) {
+				[command_buffer waitUntilCompleted];
+				if (command_buffer.status == MTLCommandBufferStatusError) {
+					ERR_PRINT(vformat("GPU work failed: %s", String::utf8(command_buffer.error.localizedDescription.UTF8String)));
+				}
+				command_buffer = nil;
+			}
+			return OK;
+#endif
 			GODOT_CLANG_WARNING_PUSH
 			GODOT_CLANG_WARNING_PUSH_AND_IGNORE("-Wunguarded-availability")
 			BOOL signaled = [event waitUntilSignaledValue:value timeoutMS:p_timeout_ms];

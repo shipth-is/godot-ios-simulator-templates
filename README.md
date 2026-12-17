@@ -1,41 +1,62 @@
-# Godot iOS Simulator Templates
+# Godot iOS Simulator Templates <a href="https://shipth.is/?ref=github_ios_simulator_templates"><img src="docs/assets/st.png" align="right" height="80" alt="ShipThis" /></a>
 
-Godot 4 iOS export templates which run on the iOS simulator on Apple silicon Macs, with the Metal renderer.
+Godot 4 export templates for the iOS simulator on Apple silicon Macs. They use Metal.
 
-Used by [ShipThis](https://shipth.is).
+The official Godot templates have no arm64 library for the simulator. On an Apple silicon Mac, the Xcode build stops with an undefined `_main` symbol.
 
-## Credits
+[ShipThis](https://shipth.is/?ref=github_ios_simulator_templates) uses these templates to run Godot games in the simulator.
 
-Metal support for the iOS simulator comes from [Xibbon's Godot fork](https://github.com/xibbon/godot). The commits used here are by James Clancey and Miguel de Icaza. We took only the simulator changes and applied them to the official Godot releases. Thanks to them for doing the hard part.
+## Download
 
-Each commit keeps its original author, and the message has the hash of the commit it came from.
+Download the release for your exact Godot version:
 
-## Why does this repo exist?
+| Godot | Release | Minimum iOS |
+|-------|---------|-------------|
+| 4.8 | [4.8-fbebad08e](https://github.com/shipth-is/godot-ios-simulator-templates/releases/tag/4.8-fbebad08e) | 15 |
+| 4.7.2 | [4.7.2-7ee3aeadd](https://github.com/shipth-is/godot-ios-simulator-templates/releases/tag/4.7.2-7ee3aeadd) | 14 |
+| 4.6.3 | [4.6.3-02ea68c4d](https://github.com/shipth-is/godot-ios-simulator-templates/releases/tag/4.6.3-02ea68c4d) | 14 |
 
-The official Godot templates don't have an arm64 library for the simulator, so on an Apple silicon Mac the build fails with a missing `_main`.
+Each release has two templates:
 
-You can build one from the Godot source, but Godot turns Metal off for the simulator. Metal is the default on iOS, so a game then crashes when it starts, unless it uses the Compatibility renderer. Vulkan doesn't work there either.
+- `ios.simulator.zip` for the standard editor
+- `ios.simulator.mono.zip` for the .NET editor (C#)
 
-## What's changed
+Do not unzip them.
 
-Each version branch is the official Godot release plus a few commits. They:
+## How to use
 
-- stop the build from turning Metal off for the simulator
-- leave out MetalFX, which the simulator doesn't have
-- work around the limits of the simulator's GPU
-- stop the link from failing on two Metal symbols which the simulator SDK doesn't have
+1. In Godot, open **Project > Export** and add an iOS preset for the simulator.
+2. Turn on **Advanced Options**.
+3. Set **Custom Template > Debug** and **Release** to the zip file.
+4. Turn on **Application > Export Project Only**.
+5. Set **App Store Team ID** and **Bundle Identifier**. The simulator does not check the Team ID, so `ABCDE12345` works.
+6. Export the project and open the `.xcodeproj` file in Xcode.
+7. Select a simulator and run the game.
 
-Nothing else is changed.
+> [!WARNING]
+> These templates do not work on a real device. Use a different preset, with the official template, for device builds.
 
-## Versions
+## Limits
 
-| Godot | Branch | Status |
-|-------|--------|--------|
-| 4.6.3 | `4.6.3-simulator` | Tested, not released yet |
-| 4.7.2 | `4.7.2-simulator` | Tested, not released yet |
-| 4.8 | `4.8-simulator` | Tested, not released yet |
+- The simulator must be arm64, so these templates do not work on Intel Macs.
+- Vulkan is not included.
+- The Mobile renderer shows a maximum of 2 lightmaps at the same time. The usual maximum is 8.
+- MetalFX upscaling is not available.
+- The 4.8 template has no screen reader support (AccessKit).
+- iOS plugins need an arm64 simulator library too.
 
-To see the changes:
+We test 3D scenes and a C# game with the Mobile renderer on iOS 26.1. We have not tested Forward+ or Compatibility.
+
+## What is different from Godot
+
+Each version has a branch, for example `4.7.2-simulator`. It is the official Godot release plus a few commits:
+
+- Keep Metal on in simulator builds, and leave out MetalFX.
+- Wait for the GPU in a way that works on the simulator. Without this, some meshes and textures are missing.
+- Stay below the simulator's limits for textures, samplers and buffer alignment.
+- Fix two missing Metal symbols when Xcode links the game (4.7.2 and 4.8).
+
+To see the changes, run this in a clone of this repo:
 
 ```
 git fetch https://github.com/godotengine/godot.git tag 4.7.2-stable
@@ -44,37 +65,37 @@ git diff 4.7.2-stable origin/4.7.2-simulator
 
 ## How to build
 
-On a Mac with Xcode and scons (and the .NET SDK for mono):
+You need a Mac with Xcode and SCons. The C# template also needs the .NET SDK: version 8 for Godot 4.6 and 4.7, version 10 for Godot 4.8. Our releases use Xcode 26.4.1 and SCons 4.10.1.
 
-```
-./build.sh 4.7.2 standard
-./test.sh 4.7.2 standard
+1. Build the two templates:
 
-./build.sh 4.7.2 mono
-./test.sh 4.7.2 mono
+   ```
+   ./build.sh 4.7.2 standard
+   ./build.sh 4.7.2 mono
+   ```
 
-./package.sh 4.7.2
-```
+2. Export a small game with each template and link it in Xcode. This does not run the game.
 
-- `build.sh` builds the template
-- `test.sh` exports a small game with it, and links the game in Xcode
-- `package.sh` adds the licence and checksums
+   ```
+   ./test.sh 4.7.2 standard
+   ./test.sh 4.7.2 mono
+   ```
 
-The GitHub workflow runs the same scripts. Start it by hand from the Actions tab.
+3. Add the licence, the checksums and the build information:
 
-The files go to `work/out/<version>-<commit>/`:
+   ```
+   ./package.sh 4.7.2
+   ```
 
-| File | What |
-|------|------|
-| `ios.simulator.zip` | The template |
-| `ios.simulator.mono.zip` | The same for .NET |
-| `LICENSE.txt` | The Godot licence |
-| `SHA256SUMS` | Checksums |
-| `build-info.txt` | Commit, Xcode version, build date |
+The files are in `work/out/<version>-<commit>/`.
 
-## How to use
+## Credits
 
-Use the template in place of `ios.zip` in Godot's export templates folder, for simulator builds only. It has no library for real devices, so keep the official `ios.zip` for those.
+The Metal support for the simulator comes from [Xibbon's Godot fork](https://github.com/xibbon/godot), in commits by [James Clancey](https://github.com/Clancey) and [Miguel de Icaza](https://github.com/migueldeicaza). Thank you both.
+
+The 4.7.2 branch also has a fix from Godot 4.8 by [Pāvels Nadtočajevs](https://github.com/bruvzg).
+
+Each of their commits keeps its author, and the message has the original hash. The other commits are by ShipThis.
 
 ## Licence
 

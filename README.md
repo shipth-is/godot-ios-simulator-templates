@@ -48,7 +48,7 @@ Do not unzip them.
 We test 3D scenes and a C# game on iOS 26.1, and on iOS 26.4 in a macOS virtual machine.
 
 - **Mobile and Forward+** draw our 18 test scenes correctly.
-- **Compatibility** runs, but the simulator draws OpenGL on the CPU ("Apple Software Renderer"). Our test scenes take about 10 times longer than with Forward+. The simulator also drops some large triangles, so a floor made of one large plane can be missing. A subdivided plane draws correctly. Real devices do not have this problem.
+- **Compatibility** runs, but the simulator draws OpenGL on the CPU ("Apple Software Renderer"). Our test scenes take about 10 times longer than with Forward+. The simulator also drops some large triangles, so a floor made of one large plane can be missing. A subdivided plane draws correctly. On a real device, OpenGL runs on the GPU.
 
 ## What is different from Godot
 

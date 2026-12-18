@@ -45,7 +45,10 @@ Do not unzip them.
 - The 4.8 template has no screen reader support (AccessKit).
 - iOS plugins need an arm64 simulator library too.
 
-We test 3D scenes and a C# game with the Mobile renderer on iOS 26.1, and on iOS 26.4 in a macOS virtual machine. We have not tested Forward+ or Compatibility.
+We test 3D scenes and a C# game on iOS 26.1, and on iOS 26.4 in a macOS virtual machine.
+
+- **Mobile and Forward+** draw our 18 test scenes correctly.
+- **Compatibility** runs, but the simulator draws OpenGL on the CPU ("Apple Software Renderer"). Our test scenes take about 10 times longer than with Forward+. The simulator also drops some large triangles, so a floor made of one large plane can be missing. A subdivided plane draws correctly. Real devices do not have this problem.
 
 ## What is different from Godot
 

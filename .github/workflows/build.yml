@@ -15,6 +15,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 env:
   VERSION: ${{ inputs.version }}
@@ -40,8 +41,14 @@ jobs:
           # Godot 4.8 needs .NET 10
           dotnet-version: ${{ (startsWith(inputs.version, '4.6') || startsWith(inputs.version, '4.7')) && '8.0.x' || '10.0.x' }}
 
-      - name: Build
-        run: ./build.sh "$VERSION" ${{ matrix.variant }}
+      # Test: take the finished template of an earlier run (built with Xcode 26.1.1) and do not compile it again
+      - uses: actions/download-artifact@v4
+        with:
+          name: template-${{ matrix.variant }}
+          path: work/out/
+          run-id: 51094862165
+          github-token: ${{ github.token }}
+      - run: find work/out -type f
 
       # Before the test, so that a failed test doesn't lose the template
       - uses: actions/upload-artifact@v4
@@ -50,12 +57,16 @@ jobs:
           path: work/out/
           compression-level: 0
 
+      # Link with the Xcode of the ShipThis workers
       - name: Test
+        env:
+          DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
         run: ./test.sh "$VERSION" ${{ matrix.variant }}
 
   # Does Poing AdMob start? With the template from this run, and with the released one (built with Xcode 26.4.1).
   poing:
     needs: build
+    if: ${{ !cancelled() }}
     name: poing (${{ matrix.template }})
     runs-on: macos-26
     timeout-minutes: 45

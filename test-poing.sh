@@ -52,6 +52,13 @@ cp -R "$work/plugin/poing-godot-admob/addons" "$game/addons"
 mkdir -p "$game/addons/admob/ios/bin"
 unzip -q "$work/plugin-ios.zip" -d "$game/addons/admob/ios/bin"
 
+# On Godot 4.6 the plugin adds Google's package in a deferred call, which a headless export never runs.
+# This test is about the template, so run that step directly.
+case "$version" in
+  4.6*) sed -i '' 's/_apply_spm(_pending_export_path, true)/_apply_spm(_pending_export_path, false)/' \
+          "$game/addons/admob/internal/exporters/ios/export_plugin.gd" ;;
+esac
+
 echo "=== 2. Export and link with $(xcodebuild -version | tr '\n' ' ')"
 "$godot" --headless --path "$game" --import > "$out/import.log" 2>&1 || true
 mkdir -p "$work/output"
@@ -71,7 +78,12 @@ xcrun simctl boot "$device"
 xcrun simctl bootstatus "$device" -b > /dev/null
 xcrun simctl install "$device" "$app"
 
-is_open() { xcrun simctl spawn "$device" launchctl list | grep -q "UIKitApplication:$bundle"; }
+# Read the full list first: "grep -q" on the pipe stops simctl early, and pipefail makes that a false "closed"
+is_open() {
+  local list
+  list=$(xcrun simctl spawn "$device" launchctl list)
+  grep -q "UIKitApplication:$bundle" <<< "$list"
+}
 
 result=0
 for try in 1 2; do

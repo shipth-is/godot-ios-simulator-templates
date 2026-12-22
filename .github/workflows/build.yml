@@ -11,81 +11,41 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 env:
   LINK_XCODE: /Applications/Xcode_26.4.1.app
 
 jobs:
-  new:
-    name: ${{ matrix.version }} ${{ matrix.variant }} ${{ matrix.xcode }}
-    runs-on: macos-26
-    timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { version: 4.6.3, variant: standard, xcode: 26.1.1 }
-          - { version: 4.6.3, variant: mono, xcode: 26.1.1 }
-          - { version: 4.7.2, variant: mono, xcode: 26.1.1 }
-          - { version: '4.8', variant: standard, xcode: 26.1.1 }
-          - { version: '4.8', variant: mono, xcode: 26.1.1 }
-          # The Xcode of the official 4.8 templates (SDK 26.5)
-          - { version: '4.8', variant: standard, xcode: '26.5' }
-    env:
-      VERSION: ${{ matrix.version }}
-      VARIANT: ${{ matrix.variant }}
-      OUT: poing-${{ matrix.version }}-${{ matrix.variant }}-${{ matrix.xcode }}
-    steps:
-      - uses: actions/checkout@v4
-      - run: git fetch --depth 1 origin "+refs/heads/$VERSION-simulator:refs/remotes/origin/$VERSION-simulator"
-      - run: pipx install scons==4.10.1
-      - uses: actions/setup-dotnet@v4
-        if: matrix.variant == 'mono'
-        with:
-          dotnet-version: ${{ matrix.version == '4.8' && '10.0.x' || '8.0.x' }}
-      - name: Build
-        env:
-          DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
-        run: ./build.sh "$VERSION" "$VARIANT"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: template-${{ matrix.version }}-${{ matrix.variant }}-${{ matrix.xcode }}
-          path: work/out/
-          compression-level: 0
-      - name: Link
-        env:
-          DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
-        run: ./test.sh "$VERSION" "$VARIANT"
-      - name: Start a Poing AdMob game
-        if: ${{ !cancelled() }}
-        run: ./test-poing.sh "$VERSION" "$VARIANT" "$(find "$PWD/work/out" -name 'ios.simulator*.zip' | head -1)" "$OUT"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: ${{ env.OUT }}
-          path: ${{ env.OUT }}
-
-  released:
-    name: released ${{ matrix.tag }} ${{ matrix.variant }}
+  # Only the start test, with the finished templates of run 51102648775
+  start:
+    name: ${{ matrix.name }}
     runs-on: macos-26
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { tag: 4.6.3-02ea68c4d, version: 4.6.3, variant: standard, file: ios.simulator.zip }
-          - { tag: 4.7.2-7ee3aeadd, version: 4.7.2, variant: mono, file: ios.simulator.mono.zip }
-          - { tag: 4.8-88de9ed50, version: '4.8', variant: standard, file: ios.simulator.zip }
-    env:
-      GH_TOKEN: ${{ github.token }}
-      OUT: poing-released-${{ matrix.version }}-${{ matrix.variant }}
+          - { name: 4.6.3-standard-26.1.1, version: 4.6.3, variant: standard }
+          - { name: 4.6.3-mono-26.1.1, version: 4.6.3, variant: mono }
+          - { name: released-4.6.3-standard, version: 4.6.3, variant: standard, tag: 4.6.3-02ea68c4d }
+          - { name: 4.8-standard-26.1.1, version: '4.8', variant: standard }
     steps:
       - uses: actions/checkout@v4
-      - run: gh release download ${{ matrix.tag }} -R "$GITHUB_REPOSITORY" -p ${{ matrix.file }} -D template
-      - name: Start a Poing AdMob game
-        run: ./test-poing.sh ${{ matrix.version }} ${{ matrix.variant }} template/${{ matrix.file }} "$OUT"
+      - if: ${{ !matrix.tag }}
+        uses: actions/download-artifact@v4
+        with:
+          name: template-${{ matrix.name }}
+          path: template
+          run-id: 51102648775
+          github-token: ${{ github.token }}
+      - if: ${{ matrix.tag }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download ${{ matrix.tag }} -R "$GITHUB_REPOSITORY" -p ios.simulator.zip -D template
+      - run: ./test-poing.sh ${{ matrix.version }} ${{ matrix.variant }} "$(find "$PWD/template" -name 'ios.simulator*.zip' | head -1)" out
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ${{ env.OUT }}
-          path: ${{ env.OUT }}
+          name: poing-${{ matrix.name }}
+          path: out

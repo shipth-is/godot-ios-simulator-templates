@@ -18,8 +18,8 @@ permissions:
 
 env:
   VERSION: ${{ inputs.version }}
-  # The same Xcode as the ShipThis workers
-  DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
+  # Test: the Xcode of the official Godot 4.7.2 templates (SDK 26.1)
+  DEVELOPER_DIR: /Applications/Xcode_26.1.1.app/Contents/Developer
 
 jobs:
   build:
@@ -29,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [standard, mono]
+        variant: [standard]
     steps:
       - uses: actions/checkout@v4
       - run: git fetch --depth 1 origin "+refs/heads/$VERSION-simulator:refs/remotes/origin/$VERSION-simulator"
@@ -53,8 +53,40 @@ jobs:
       - name: Test
         run: ./test.sh "$VERSION" ${{ matrix.variant }}
 
+  # Does Poing AdMob start? With the template from this run, and with the released one (built with Xcode 26.4.1).
+  poing:
+    needs: build
+    name: poing (${{ matrix.template }})
+    runs-on: macos-26
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        template: [new, released]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        if: matrix.template == 'new'
+        with:
+          name: template-standard
+          path: template
+      - if: matrix.template == 'released'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download 4.7.2-7ee3aeadd -R "$GITHUB_REPOSITORY" -p ios.simulator.zip -D template
+      - name: Build and start the game
+        env:
+          LINK_XCODE: /Applications/Xcode_26.4.1.app
+        run: ./test-poing.sh "$(find "$PWD/template" -name ios.simulator.zip | head -1)" result
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: poing-${{ matrix.template }}
+          path: result/
+
   package:
     needs: build
+    if: inputs.publish != 'no'
     # A Mac, because build-info.txt has the Xcode version
     runs-on: macos-26
     timeout-minutes: 15

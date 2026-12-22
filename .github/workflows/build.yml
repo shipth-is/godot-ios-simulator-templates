@@ -1,35 +1,40 @@
+# Test branch: build the templates with an older Xcode, and start a Poing AdMob game with each one. Makes no release.
 name: build
 
-# Started by hand from the Actions tab, for one Godot version.
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: Godot version, e.g. 4.7.2 (builds the branch 4.7.2-simulator)
         required: true
       publish:
-        description: Make a release
-        type: choice
-        options: ["no", draft, release]
-        default: "no"
+        default: 'no'
 
 permissions:
   contents: read
 
 env:
-  VERSION: ${{ inputs.version }}
-  # The same Xcode as the ShipThis workers
-  DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
+  LINK_XCODE: /Applications/Xcode_26.4.1.app
 
 jobs:
-  build:
-    name: ${{ matrix.variant }}
+  new:
+    name: ${{ matrix.version }} ${{ matrix.variant }} ${{ matrix.xcode }}
     runs-on: macos-26
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        variant: [standard, mono]
+        include:
+          - { version: 4.6.3, variant: standard, xcode: 26.1.1 }
+          - { version: 4.6.3, variant: mono, xcode: 26.1.1 }
+          - { version: 4.7.2, variant: mono, xcode: 26.1.1 }
+          - { version: '4.8', variant: standard, xcode: 26.1.1 }
+          - { version: '4.8', variant: mono, xcode: 26.1.1 }
+          # The Xcode of the official 4.8 templates (SDK 26.5)
+          - { version: '4.8', variant: standard, xcode: '26.5' }
+    env:
+      VERSION: ${{ matrix.version }}
+      VARIANT: ${{ matrix.variant }}
+      OUT: poing-${{ matrix.version }}-${{ matrix.variant }}-${{ matrix.xcode }}
     steps:
       - uses: actions/checkout@v4
       - run: git fetch --depth 1 origin "+refs/heads/$VERSION-simulator:refs/remotes/origin/$VERSION-simulator"
@@ -37,57 +42,50 @@ jobs:
       - uses: actions/setup-dotnet@v4
         if: matrix.variant == 'mono'
         with:
-          # Godot 4.8 needs .NET 10
-          dotnet-version: ${{ (startsWith(inputs.version, '4.6') || startsWith(inputs.version, '4.7')) && '8.0.x' || '10.0.x' }}
-
+          dotnet-version: ${{ matrix.version == '4.8' && '10.0.x' || '8.0.x' }}
       - name: Build
-        run: ./build.sh "$VERSION" ${{ matrix.variant }}
-
-      # Before the test, so that a failed test doesn't lose the template
+        env:
+          DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
+        run: ./build.sh "$VERSION" "$VARIANT"
       - uses: actions/upload-artifact@v4
         with:
-          name: template-${{ matrix.variant }}
+          name: template-${{ matrix.version }}-${{ matrix.variant }}-${{ matrix.xcode }}
           path: work/out/
           compression-level: 0
+      - name: Link
+        env:
+          DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
+        run: ./test.sh "$VERSION" "$VARIANT"
+      - name: Start a Poing AdMob game
+        if: ${{ !cancelled() }}
+        run: ./test-poing.sh "$VERSION" "$VARIANT" "$(find "$PWD/work/out" -name 'ios.simulator*.zip' | head -1)" "$OUT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ env.OUT }}
+          path: ${{ env.OUT }}
 
-      - name: Test
-        run: ./test.sh "$VERSION" ${{ matrix.variant }}
-
-  package:
-    needs: build
-    # A Mac, because build-info.txt has the Xcode version
+  released:
+    name: released ${{ matrix.tag }} ${{ matrix.variant }}
     runs-on: macos-26
-    timeout-minutes: 15
-    permissions:
-      contents: write
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { tag: 4.6.3-02ea68c4d, version: 4.6.3, variant: standard, file: ios.simulator.zip }
+          - { tag: 4.7.2-7ee3aeadd, version: 4.7.2, variant: mono, file: ios.simulator.mono.zip }
+          - { tag: 4.8-88de9ed50, version: '4.8', variant: standard, file: ios.simulator.zip }
+    env:
+      GH_TOKEN: ${{ github.token }}
+      OUT: poing-released-${{ matrix.version }}-${{ matrix.variant }}
     steps:
       - uses: actions/checkout@v4
-      - run: git fetch --depth 1 origin "+refs/heads/$VERSION-simulator:refs/remotes/origin/$VERSION-simulator"
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: template-*
-          path: work/out
-          merge-multiple: true
-
-      - name: Package
-        run: ./package.sh "$VERSION"
-
+      - run: gh release download ${{ matrix.tag }} -R "$GITHUB_REPOSITORY" -p ${{ matrix.file }} -D template
+      - name: Start a Poing AdMob game
+        run: ./test-poing.sh ${{ matrix.version }} ${{ matrix.variant }} template/${{ matrix.file }} "$OUT"
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: release-${{ inputs.version }}
-          path: work/out/
-          compression-level: 0
-
-      - name: Make the release
-        if: inputs.publish != 'no'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          DRAFT: ${{ inputs.publish == 'draft' }}
-        run: |
-          folder=$(ls -d work/out/*)
-          tag=$(basename "$folder")
-          gh release create "$tag" "$folder"/* \
-            --draft="$DRAFT" \
-            --target "$(git rev-parse "origin/$VERSION-simulator")" \
-            --title "$tag" \
-            --notes "Godot $VERSION templates for the iOS simulator (arm64, Metal)."
+          name: ${{ env.OUT }}
+          path: ${{ env.OUT }}

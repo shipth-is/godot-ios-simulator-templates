@@ -13,8 +13,10 @@ variant=$2
 template=$3
 mkdir -p "$4"
 out=$(cd "$4" && pwd)
+# This release has files for Godot 4.6.3, 4.7.2 and 4.8.0. For a newer Godot version, use a newer release.
 plugin=5.1.0
 work=$PWD/work/poing
+rm -rf "$work"
 mkdir -p "$work"
 
 echo "=== 1. Get Godot and the plugin"
@@ -67,7 +69,9 @@ xcodebuild build -project "$work/output/game.xcodeproj" -scheme game -configurat
   ARCHS=arm64 CODE_SIGNING_ALLOWED=NO > "$out/xcode.log" 2>&1 ||
   { grep -A 3 -E "error:|^Undefined" "$out/xcode.log" | head -40; exit 1; }
 app=$(ls -d "$work"/build/Build/Products/Release-iphonesimulator/*.app | head -1)
-grep -o "GoogleMobileAds.*@ .*" "$out/xcode.log" | sort -u | head -3 || true
+# Without the ads library the game always starts, so the test would show nothing
+grep -o "GoogleMobileAds.*@ .*" "$out/xcode.log" | sort -u ||
+  { echo "Error: Google's ads library is not in the game"; exit 1; }
 (cd "$(dirname "$app")" && zip -qry "$out/app.zip" "$(basename "$app")")
 
 echo "=== 3. Start it on the simulator"

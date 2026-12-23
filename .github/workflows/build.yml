@@ -117,8 +117,15 @@ jobs:
           folder=$(ls -d work/out/*)
           # The same source built with a different Xcode is a different release
           tag=$(basename "$folder")-xcode$XCODE
+          # A second draft with the same name is possible, so stop here if there is one
+          releases=$(gh release list --limit 200 --json tagName --jq '.[].tagName')
+          if grep -qxF "$tag" <<< "$releases"; then
+            echo "error: there is already a release $tag. Delete it first." >&2
+            exit 1
+          fi
           gh release create "$tag" "$folder"/* \
             --draft="$DRAFT" \
+            --latest=false \
             --target "$(git rev-parse "origin/$VERSION-simulator")" \
             --title "$tag" \
             --notes "Godot $VERSION templates for the iOS simulator (arm64, Metal). Built with Xcode $XCODE."

@@ -1,131 +1,37 @@
+# Test branch: start a C# 3D game with the draft templates. Makes no release.
 name: build
-
-# Started by hand from the Actions tab, for one Godot version.
 on:
   workflow_dispatch:
     inputs:
-      version:
-        description: Godot version, e.g. 4.7.2 (builds the branch 4.7.2-simulator)
-        required: true
-      publish:
-        description: Make a release
-        type: choice
-        options: ["no", draft, release]
-        default: "no"
-
+      version: { required: true }
+      publish: { default: 'no' }
 permissions:
   contents: read
-
+  actions: read
 env:
-  VERSION: ${{ inputs.version }}
-  # Build Godot 4.6 and 4.7 with the Xcode of the official templates.
-  # With a newer Xcode, games with Google's ads library (AdMob) crash when they start.
-  XCODE: ${{ (startsWith(inputs.version, '4.6') || startsWith(inputs.version, '4.7')) && '26.1.1' || '26.4.1' }}
-  # Link the test games with the same Xcode as the ShipThis workers
-  LINK_DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
-
+  DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
 jobs:
-  build:
-    name: ${{ matrix.variant }}
+  start:
+    name: C# ${{ matrix.version }}
     runs-on: macos-26
-    timeout-minutes: 120
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        variant: [standard, mono]
+        include:
+          - { version: 4.6.3, run: 51317066118 }
+          - { version: 4.7.2, run: 51317071138 }
     steps:
       - uses: actions/checkout@v4
-      - run: git fetch --depth 1 origin "+refs/heads/$VERSION-simulator:refs/remotes/origin/$VERSION-simulator"
-      - run: pipx install scons==4.10.1
       - uses: actions/setup-dotnet@v4
-        if: matrix.variant == 'mono'
-        with:
-          # Godot 4.8 needs .NET 10
-          dotnet-version: ${{ (startsWith(inputs.version, '4.6') || startsWith(inputs.version, '4.7')) && '8.0.x' || '10.0.x' }}
-
-      - name: Build
-        run: DEVELOPER_DIR=/Applications/Xcode_$XCODE.app/Contents/Developer ./build.sh "$VERSION" ${{ matrix.variant }}
-
-      # Before the test, so that a failed test doesn't lose the template
-      - uses: actions/upload-artifact@v4
-        with:
-          name: template-${{ matrix.variant }}
-          path: work/out/
-          compression-level: 0
-
-      - name: Test
-        run: DEVELOPER_DIR=$LINK_DEVELOPER_DIR ./test.sh "$VERSION" ${{ matrix.variant }}
-
-  poing:
-    name: Poing AdMob (${{ matrix.variant }})
-    needs: build
-    runs-on: macos-26
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        variant: [standard, mono]
-    steps:
-      - uses: actions/checkout@v4
+        with: { dotnet-version: 8.0.x }
       - uses: actions/download-artifact@v4
         with:
-          name: template-${{ matrix.variant }}
+          name: template-mono
           path: template
-
-      - name: Start a game with Poing AdMob
-        run: |
-          template=$(find "$PWD/template" -name 'ios.simulator*.zip')
-          DEVELOPER_DIR=$LINK_DEVELOPER_DIR ./test-poing.sh "$VERSION" ${{ matrix.variant }} "$template" out
-
+          run-id: ${{ matrix.run }}
+          github-token: ${{ github.token }}
+      - run: ./test-squash.sh ${{ matrix.version }} "$(find "$PWD/template" -name ios.simulator.mono.zip)"
       - uses: actions/upload-artifact@v4
         if: always()
-        with:
-          name: poing-${{ matrix.variant }}
-          path: out
-
-  package:
-    needs: [build, poing]
-    # A Mac, because build-info.txt has the Xcode version
-    runs-on: macos-26
-    timeout-minutes: 15
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - run: git fetch --depth 1 origin "+refs/heads/$VERSION-simulator:refs/remotes/origin/$VERSION-simulator"
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: template-*
-          path: work/out
-          merge-multiple: true
-
-      - name: Package
-        run: DEVELOPER_DIR=/Applications/Xcode_$XCODE.app/Contents/Developer ./package.sh "$VERSION"
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: release-${{ inputs.version }}
-          path: work/out/
-          compression-level: 0
-
-      - name: Make the release
-        if: inputs.publish != 'no'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          DRAFT: ${{ inputs.publish == 'draft' }}
-        run: |
-          folder=$(ls -d work/out/*)
-          # The same source built with a different Xcode is a different release
-          tag=$(basename "$folder")-xcode$XCODE
-          # A second draft with the same name is possible, so stop here if there is one
-          releases=$(gh release list --limit 200 --json tagName --jq '.[].tagName')
-          if grep -qxF "$tag" <<< "$releases"; then
-            echo "error: there is already a release $tag. Delete it first." >&2
-            exit 1
-          fi
-          gh release create "$tag" "$folder"/* \
-            --draft="$DRAFT" \
-            --latest=false \
-            --target "$(git rev-parse "origin/$VERSION-simulator")" \
-            --title "$tag" \
-            --notes "Godot $VERSION templates for the iOS simulator (arm64, Metal). Built with Xcode $XCODE."
+        with: { name: "squash-${{ matrix.version }}", path: out }

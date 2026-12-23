@@ -18,8 +18,11 @@ permissions:
 
 env:
   VERSION: ${{ inputs.version }}
-  # The same Xcode as the ShipThis workers
-  DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
+  # Build Godot 4.6 and 4.7 with the Xcode of the official templates.
+  # With a newer Xcode, games with Google's ads library (AdMob) crash when they start.
+  XCODE: ${{ (startsWith(inputs.version, '4.6') || startsWith(inputs.version, '4.7')) && '26.1.1' || '26.4.1' }}
+  # Link the test games with the same Xcode as the ShipThis workers
+  LINK_DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
 
 jobs:
   build:
@@ -41,7 +44,7 @@ jobs:
           dotnet-version: ${{ (startsWith(inputs.version, '4.6') || startsWith(inputs.version, '4.7')) && '8.0.x' || '10.0.x' }}
 
       - name: Build
-        run: ./build.sh "$VERSION" ${{ matrix.variant }}
+        run: DEVELOPER_DIR=/Applications/Xcode_$XCODE.app/Contents/Developer ./build.sh "$VERSION" ${{ matrix.variant }}
 
       # Before the test, so that a failed test doesn't lose the template
       - uses: actions/upload-artifact@v4
@@ -51,10 +54,37 @@ jobs:
           compression-level: 0
 
       - name: Test
-        run: ./test.sh "$VERSION" ${{ matrix.variant }}
+        run: DEVELOPER_DIR=$LINK_DEVELOPER_DIR ./test.sh "$VERSION" ${{ matrix.variant }}
+
+  poing:
+    name: Poing AdMob (${{ matrix.variant }})
+    needs: build
+    runs-on: macos-26
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [standard, mono]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: template-${{ matrix.variant }}
+          path: template
+
+      - name: Start a game with Poing AdMob
+        run: |
+          template=$(find "$PWD/template" -name 'ios.simulator*.zip')
+          DEVELOPER_DIR=$LINK_DEVELOPER_DIR ./test-poing.sh "$VERSION" ${{ matrix.variant }} "$template" out
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: poing-${{ matrix.variant }}
+          path: out
 
   package:
-    needs: build
+    needs: [build, poing]
     # A Mac, because build-info.txt has the Xcode version
     runs-on: macos-26
     timeout-minutes: 15
@@ -70,7 +100,7 @@ jobs:
           merge-multiple: true
 
       - name: Package
-        run: ./package.sh "$VERSION"
+        run: DEVELOPER_DIR=/Applications/Xcode_$XCODE.app/Contents/Developer ./package.sh "$VERSION"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -85,9 +115,10 @@ jobs:
           DRAFT: ${{ inputs.publish == 'draft' }}
         run: |
           folder=$(ls -d work/out/*)
-          tag=$(basename "$folder")
+          # The same source built with a different Xcode is a different release
+          tag=$(basename "$folder")-xcode$XCODE
           gh release create "$tag" "$folder"/* \
             --draft="$DRAFT" \
             --target "$(git rev-parse "origin/$VERSION-simulator")" \
             --title "$tag" \
-            --notes "Godot $VERSION templates for the iOS simulator (arm64, Metal)."
+            --notes "Godot $VERSION templates for the iOS simulator (arm64, Metal). Built with Xcode $XCODE."

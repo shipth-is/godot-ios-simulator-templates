@@ -13,8 +13,8 @@ Download the release for your exact Godot version:
 | Godot | Release | Minimum iOS |
 |-------|---------|-------------|
 | 4.8 | [4.8-88de9ed50](https://github.com/shipth-is/godot-ios-simulator-templates/releases/tag/4.8-88de9ed50) | 15 |
-| 4.7.2 | [4.7.2-7ee3aeadd](https://github.com/shipth-is/godot-ios-simulator-templates/releases/tag/4.7.2-7ee3aeadd) | 14 |
-| 4.6.3 | [4.6.3-02ea68c4d](https://github.com/shipth-is/godot-ios-simulator-templates/releases/tag/4.6.3-02ea68c4d) | 14 |
+| 4.7.2 | [4.7.2-7ee3aeadd-xcode26.1.1](https://github.com/shipth-is/godot-ios-simulator-templates/releases/tag/4.7.2-7ee3aeadd-xcode26.1.1) | 14 |
+| 4.6.3 | [4.6.3-02ea68c4d-xcode26.1.1](https://github.com/shipth-is/godot-ios-simulator-templates/releases/tag/4.6.3-02ea68c4d-xcode26.1.1) | 14 |
 
 Each release has two templates:
 
@@ -68,7 +68,9 @@ git diff 4.7.2-stable origin/4.7.2-simulator
 
 ## How to build
 
-You need a Mac with Xcode and SCons. The C# template also needs the .NET SDK: version 8 for Godot 4.6 and 4.7, version 10 for Godot 4.8. Our releases use Xcode 26.4.1 and SCons 4.10.1.
+You need a Mac with Xcode and SCons. The C# template also needs the .NET SDK: version 8 for Godot 4.6 and 4.7, version 10 for Godot 4.8. Our releases use SCons 4.10.1, and Xcode 26.1.1 for Godot 4.6 and 4.7 or Xcode 26.4.1 for Godot 4.8.
+
+Do not use a newer Xcode for Godot 4.6 and 4.7. With Xcode 26.4.1, games with the [Poing AdMob plugin](https://github.com/poingstudios/godot-admob-plugin) crash when they start.
 
 1. Build the two templates:
 
